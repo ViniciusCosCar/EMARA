@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include "BMI270.h"
 #include <Wire.h>
-#include <tinyGPSPlus.h>
+#include <TinyGPSPlus.h>
 #include <M5Unified.h>
 
 struct GNSSPosition
