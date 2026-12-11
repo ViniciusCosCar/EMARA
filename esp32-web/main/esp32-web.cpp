@@ -5,6 +5,7 @@
 #include "app_wifi.h"
 #include "esp_err.h"
 #include "esp_http_server.h"
+#include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 #include "m5_display.h"
 #include "nvs_flash.h"
@@ -42,8 +43,8 @@ extern const char index_css_end[] asm("_binary_index_css_end");
 #define DB_SEND_FAILED 0x06
 
 #define CURRENT_TELEMETRY_JSON_MAXSIZE 128
-char CURRENT_TELEMETRY_JSON[CURRENT_TELEMETRY_JSON_MAXSIZE]     = "Failure in providing telemetry data";
-char CURRENT_TELEMETRY_JSON_BUF[CURRENT_TELEMETRY_JSON_MAXSIZE] = "Failure in providing telemetry data";
+char CURRENT_TELEMETRY_JSON[CURRENT_TELEMETRY_JSON_MAXSIZE]     = "{\"ok\":0}";
+char CURRENT_TELEMETRY_JSON_BUF[CURRENT_TELEMETRY_JSON_MAXSIZE] = "{\"ok\":0}";
 volatile bool WRITING_TELEMETRY_JSON                            = false;
 
 struct qitem_t
@@ -164,6 +165,14 @@ httpd_handle_t start_webserver()
 }
 
 // event handler
+void callback_on_pck_rx(int packet_len)
+{
+        qitem_t qitem = {
+            .source = LORA_PACKET_RECEIVED,
+            .int_v  = packet_len,
+        };
+        xQueueSendFromISR(Queue, &qitem, nullptr);
+}
 
 // —————————————————————————————————————————————————————————————————————————
 //  main application
@@ -175,6 +184,7 @@ extern "C" void app_main(void)
 
         initArduino();
         m5_display_start();
+        LoRa_on_receive(callback_on_pck_rx);
 
         // nvs_flash
         ret = nvs_flash_init();
@@ -247,7 +257,7 @@ extern "C" void app_main(void)
                                 id++;                  // it's fine to overflow
 
                                 int read = snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
-                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d}",
+                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d,\"ok\":1}",
                                                     get_angle_t(ptel->get_lat()), get_angle_t(ptel->get_lng()), id);
                                 if (read >= CURRENT_TELEMETRY_JSON_MAXSIZE || read < 0)
                                 {

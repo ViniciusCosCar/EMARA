@@ -92,11 +92,13 @@ async function fetchTelemetry() {
   try {
     const res = await fetch("/telemetry");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const t = await res.json();
-    if (typeof t.lat !== "number" || typeof t.lng !== "number") return; // no data yet
-    if (t.id !== lastTelemetryId) {
-      lastTelemetryId = t.id;
-      updateHistory([t.lat, t.lng]);
+    const telemetryJSON = await res.json();
+    if (!telemetryJSON.ok)
+      throw new Error(`Unable to fetch most recent telemetry data`);
+
+    if (telemetryJSON.id !== lastTelemetryId) {
+      lastTelemetryId = telemetryJSON.id;
+      updateHistory(L.latlng(telemetryJSON.lat, telemetryJSON.lng));
     }
   } catch (err) {
     console.log(`Telemetry request failed: ${err.message}`);
