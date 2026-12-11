@@ -21,15 +21,84 @@ function clearTrajectory() {
   trajectoryWaypoints = [pos];
   trajectoryPolyline.setLatLngs([pos]);
 }
+function clearHistory() {
+  historyWaypoints = [pos];
+  historyPolyline.setLatLngs([pos]);
+}
 
+// history table
+function updateHistoryTable() {
+  const tbody = document.querySelector("#historyTableBody");
+
+  // clear previous contents
+  tbody.innerHTML = "";
+
+  // display newest positions first
+  historyWaypoints
+    .slice()
+    .reverse()
+    .forEach((point, index) => {
+      const row = document.createElement("tr");
+
+      row.innerHTML = `
+            <td>${historyWaypoints.length - index}</td>
+            <td>${point.lat.toFixed(7)}</td>
+            <td>${point.lng.toFixed(7)}</td>
+        `;
+
+      // center map when clicking a position
+      row.addEventListener("click", () => {
+        map.setView(point);
+        marker.setLatLng(point);
+      });
+
+      tbody.appendChild(row);
+    });
+}
+
+// update history waypoints
 function updateHistory(newPos) {
+  pos = newPos;
   historyWaypoints.push(newPos);
   historyPolyline.addLatLng(newPos);
 
   marker.setLatLng(newPos);
   map.setView(newPos);
 
+  updateHistoryTable();
+
   console.log(`now at these coordinates: ${newPos}`);
+}
+
+// download history
+function downloadHistoryCSV() {
+  const headers = ["Position", "Latitude", "Longitude"];
+
+  const rows = historyWaypoints.map((point, index) => [
+    index + 1,
+    point.lat.toFixed(7),
+    point.lng.toFixed(7),
+  ]);
+
+  const csvContent = [headers, ...rows].map((row) => row.join(",")).join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `position_history_${new Date()
+    .toISOString()
+    .replace(/[:.]/g, "-")}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
 }
 
 // "click on map" callback
@@ -41,7 +110,10 @@ map.on("click", (e) => {
   console.log(trajectoryWaypoints);
 });
 
+//
 // add event listener to buttons
+//
+// clear trajectory
 document
   .querySelector("#clearTrajectoryButton")
   .addEventListener("click", () => {
@@ -49,6 +121,16 @@ document
     popup.close();
     console.log("trajectory cleared");
   });
+// clear history
+document.querySelector("#clearHistoryButton").addEventListener("click", () => {
+  clearHistory();
+  console.log("trajectory history cleared");
+});
+// save history
+document
+  .querySelector("#downloadHistoryButton")
+  .addEventListener("click", downloadHistoryCSV);
+// send trajectory
 document
   .querySelector("#sendTrajectoryButton")
   .addEventListener("click", () => {
@@ -98,7 +180,7 @@ async function fetchTelemetry() {
 
     if (telemetryJSON.id !== lastTelemetryId) {
       lastTelemetryId = telemetryJSON.id;
-      updateHistory(L.latlng(telemetryJSON.lat, telemetryJSON.lng));
+      updateHistory(L.latLng(telemetryJSON.lat, telemetryJSON.lng));
     }
   } catch (err) {
     console.log(`Telemetry request failed: ${err.message}`);
