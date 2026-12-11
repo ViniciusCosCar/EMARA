@@ -1,62 +1,59 @@
 #pragma once
 
-#include <Arduino.h>
 #include "BMI270.h"
-#include <Wire.h>
-#include <TinyGPSPlus.h>
+#include <Arduino.h>
 #include <M5Unified.h>
+#include <TinyGPSPlus.h>
+#include <Wire.h>
 
 struct GNSSPosition
 {
-  double latitude = 0.0;
-  double longitude = 0.0;
+        double latitude  = 0.0;
+        double longitude = 0.0;
 };
 
 struct Vector3
 {
-  float x = 0.0f;
-  float y = 0.0f;
-  float z = 0.0f;
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
 };
 
 struct IMUData
 {
-    Vector3 acceleration;
-    Vector3 gyroscope;
+        Vector3 acceleration;
+        Vector3 gyroscope;
 };
 
 class GNSS_DATA
 {
-  private:
-    GNSSPosition position;
-    
-    Vector3 magneticField;
+      private:
+        GNSSPosition position;
 
-    BMI270::BMI270 bmi270;
-    TinyGPSPlus gps;
-    HardwareSerial GNSSSerial{1};
+        Vector3 magneticField;
 
-  public:
-      void beginGPS();
-      bool beginMagnetometer();
+        BMI270::BMI270 bmi270;
+        TinyGPSPlus gps;
+        HardwareSerial GNSSSerial{1};
 
-      
-      bool readPosition();
-      bool readMagneticField();
+      public:
+        void beginGPS();
+        bool beginMagnetometer();
 
-      GNSSPosition getPosition() const;
-      Vector3 getMagneticField() const;
+        bool readPosition();
+        bool readMagneticField();
+
+        GNSSPosition getPosition() const;
+        Vector3 getMagneticField() const;
 };
-
-
 
 class CORE2_IMU
 {
-  private:
-    IMUData data;
+      private:
+        IMUData data;
 
-  public:
-    bool readIMU();
+      public:
+        bool readIMU();
 
-    IMUData getData() const;
+        IMUData getData() const;
 };

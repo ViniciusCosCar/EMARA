@@ -18,7 +18,7 @@
 #define LORA_TX_POWER 17
 
 // initialize lora driver
-bool LoRa_driver_init(void)
+bool LoRa_init(void)
 {
         SPI.begin(LORA_SCLK, LORA_MISO, LORA_MOSI, -1);
 
@@ -38,7 +38,7 @@ bool LoRa_driver_init(void)
 }
 
 // send pacekt
-size_t LoRa_driver_send_chunk(const uint8_t* data, size_t len)
+size_t LoRa_send_chunk(const uint8_t* data, size_t len)
 {
         if (data == nullptr || len == 0) return 0;
 
@@ -60,7 +60,7 @@ size_t LoRa_driver_send_chunk(const uint8_t* data, size_t len)
 }
 
 // partially blocking reading function
-size_t LoRa_driver_receive(uint8_t* buffer, size_t max_len)
+size_t LoRa_receive(uint8_t* buffer, size_t max_len)
 {
         if (!LoRa.parsePacket()) return 0;
 

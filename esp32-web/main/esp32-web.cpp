@@ -1,3 +1,5 @@
+// esp32-web.cpp
+
 #include "freertos/FreeRTOS.h"
 
 #include "Arduino.h"
@@ -12,6 +14,7 @@
 #include "packet.hpp"
 #include "trajectory.hpp"
 #include "utils.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -164,14 +167,48 @@ httpd_handle_t start_webserver()
         return server;
 }
 
-// event handler
-void callback_on_pck_rx(int packet_len)
+// Publishes simulated GPS positions using the same JSON interface as LoRa.
+waypoint_t current_pos;
+void telemetry_simulation_task(void* pvParameters)
 {
-        qitem_t qitem = {
-            .source = LORA_PACKET_RECEIVED,
-            .int_v  = packet_len,
-        };
-        xQueueSendFromISR(Queue, &qitem, nullptr);
+        constexpr double CENTER_LAT     = 40.1794797;
+        constexpr double CENTER_LNG     = -8.4180974;
+        constexpr double RADIUS_DEGREES = 0.0010;
+
+        double angle = 0.0;
+        uint32_t id  = 0;
+
+        while (true)
+        {
+                const double lat = CENTER_LAT + RADIUS_DEGREES * cos(angle);
+                const double lng = CENTER_LNG + RADIUS_DEGREES * sin(angle);
+
+                const int written = snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
+                                             "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%lu,\"ok\":1}", lat, lng,
+                                             static_cast<unsigned long>(id++));
+
+                if (written > 0 && written < CURRENT_TELEMETRY_JSON_MAXSIZE)
+                {
+                        WRITING_TELEMETRY_JSON = true;
+                        memcpy(CURRENT_TELEMETRY_JSON, CURRENT_TELEMETRY_JSON_BUF, static_cast<size_t>(written) + 1);
+                        WRITING_TELEMETRY_JSON = false;
+                        current_pos.lat        = lat;
+                        current_pos.lng        = lng;
+                        ESP_LOGI(TAG, "%s", CURRENT_TELEMETRY_JSON);
+                }
+                else
+                {
+                        ESP_LOGE(TAG, "Failed to format simulated telemetry");
+                }
+
+                angle += 0.10;
+                if (angle >= TWO_PI)
+                {
+                        angle -= TWO_PI;
+                }
+
+                vTaskDelay(pdMS_TO_TICKS(1000));
+        }
 }
 
 // —————————————————————————————————————————————————————————————————————————
@@ -183,8 +220,7 @@ extern "C" void app_main(void)
         esp_err_t ret;
 
         initArduino();
-        m5_display_start();
-        LoRa_on_receive(callback_on_pck_rx);
+        m5_display_start(&current_pos);
 
         // nvs_flash
         ret = nvs_flash_init();
@@ -200,119 +236,15 @@ extern "C" void app_main(void)
         httpd_handle_t server = start_webserver();
         if (!server) ESP_ERROR_CHECK(ESP_FAIL);
 
-        while (true)
+        // run the simulator alongside the HTTP server.
+        BaseType_t taskCreated = xTaskCreate(telemetry_simulation_task, "telemetry_sim", 4096, nullptr, 5, nullptr);
+
+        if (taskCreated != pdPASS)
         {
-                qitem_t qitem;
-
-                xQueueReceive(Queue, &qitem, portMAX_DELAY); // portMAX_DELAY will make it wait indefinetly since
-                                                             // INCLUDE_vTaskSuspend is 1
-                if (qitem.source == LORA_PACKET_RECEIVED)
-                { // in this case, stored value is an int indicating packet size in bytes
-                        uint8_t pck_data[MAX_PACKET_SIZE];
-                        int datasize = qitem.int_v;
-
-                        if (datasize > MAX_PACKET_SIZE || datasize < 0)
-                        {
-                                handle_error();
-                                continue;
-                        }
-                        // read data from FIFO register
-                        bool failed = false;
-                        for (int i = 0; i < datasize; i++)
-                        {
-                                int intres = LoRa_read_intbyte();
-                                if (intres < 0)
-                                {
-                                        failed = true;
-                                        break;
-                                        ;
-                                };
-                                pck_data[i] = static_cast<uint8_t>(intres);
-                        }
-                        if (failed)
-                        {
-                                handle_error();
-                                continue;
-                        }
-
-                        // load data to packet object
-                        packet_t* ppck = packet_t::from_buffer(pck_data, datasize);
-                        if (!ppck)
-                        {
-                                handle_error();
-                                continue;
-                        }
-
-                        // specific packet handling
-                        switch (ppck->get_type())
-                        {
-                        // tracking
-                        case TELEMETRY:
-                        { // update current telemetry buffer
-
-                                telemetry_packet_t* ptel = static_cast<telemetry_packet_t*>(ppck);
-
-                                // copy
-                                static uint8_t id = 0; // useful so the client can check if the telemetry was updated;
-                                id++;                  // it's fine to overflow
-
-                                int read = snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
-                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d,\"ok\":1}",
-                                                    get_angle_t(ptel->get_lat()), get_angle_t(ptel->get_lng()), id);
-                                if (read >= CURRENT_TELEMETRY_JSON_MAXSIZE || read < 0)
-                                {
-                                        handle_error();
-                                        break;
-                                }
-
-                                WRITING_TELEMETRY_JSON = true;
-                                memcpy(CURRENT_TELEMETRY_JSON, CURRENT_TELEMETRY_JSON_BUF,
-                                       CURRENT_TELEMETRY_JSON_MAXSIZE);
-                                WRITING_TELEMETRY_JSON = false;
-
-                                break;
-                        }
-                        default:
-                                break;
-
-                                // case TRAJECTORY_INTENTION:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_INTENTION_OK:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_CHUNK:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_CHUNK_OK:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_FLASHED:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_FLASHED_OK:
-                                // {
-                                //         break;
-                                // }
-                                // case COMMUNICATION_FAILURE:
-                                // {
-                                //         break;
-                                // }
-                                // case COMMUNICATION_FAILURE_OK:
-                                // {
-                                //         break;
-                                // }
-                                // }
-                                //
-                        }
-
-                        // clear the garbage
-                        delete ppck;
-                }
+                ESP_LOGE(TAG, "Failed to create telemetry simulation task");
+                ESP_ERROR_CHECK(ESP_FAIL);
         }
+
+        // the simulator runs in its own task; app_main can now finish.
+        vTaskDelete(nullptr);
 }

@@ -16,18 +16,41 @@
 </head>
 
 <body>
-        <h1>Dashboard</h1>
-        <div id="map"></div>
+	<h1>Dashboard</h1>
+	<div class="dashboard-container">
+		<div id="map"></div>
 
-        <button type="button" id="sendTrajectoryButton">send trajectory</button>
-        <button type="button" id="clearTrajectoryButton">clear trajectory</button>
-        <select id="trajectoryMode">
-                <option value="1">Patrol</option>
-                <option value="2">Hold</option>
-                <option value="3">Move</option>
-        </select>
+		<div class="history-container">
+			<h2>Position history</h2>
 
-        <script src="dashboard/js/index.js"></script>
+			<div class="table-container">
+				<table id="historyTable">
+					<thead>
+						<tr>
+							<th>#</th>
+							<th>Latitude</th>
+							<th>Longitude</th>
+						</tr>
+					</thead>
+
+					<tbody id="historyTableBody">
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<button type="button" id="clearTrajectoryButton">clear trajectory</button>
+	<button type="button" id="clearHistoryButton">clear history</button>
+	<button id="downloadHistoryButton">Download CSV</button>
+	<select id="trajectoryMode">
+		<option value="1">Patrol</option>
+		<option value="2">Hold</option>
+		<option value="3">Move</option>
+	</select>
+	<button type="button" id="sendTrajectoryButton">send trajectory</button>
+
+	<script src="dashboard/js/index.js"></script>
 </body>
 
 </html>
