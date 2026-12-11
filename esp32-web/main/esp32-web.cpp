@@ -1,7 +1,7 @@
-
 #include "freertos/FreeRTOS.h"
 
 #include "Arduino.h"
+#include "LoRa.hpp"
 #include "app_wifi.h"
 #include "esp_err.h"
 #include "esp_http_server.h"
@@ -11,6 +11,12 @@
 #include "packet.hpp"
 #include "trajectory.hpp"
 #include "utils.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+using namespace Packet;
+using namespace Trajectory;
 
 const char* TAG = "webserver";
 
@@ -21,6 +27,36 @@ extern const char index_js_end[] asm("_binary_index_js_end");
 extern const char index_css_start[] asm("_binary_index_css_start");
 extern const char index_css_end[] asm("_binary_index_css_end");
 
+// interrupt source bits
+/*
+ * The prefix points to the desired receiver task:
+ * 	* LORA -> system_lora_machine_state()
+ * 	* DB -> system_dashboard_machine_state()
+ * */
+#define LORA_PACKET_RECEIVED 0x01
+
+#define DB_SEND_TRAJECTORY 0x02
+#define DB_CANCEL_SEND 0x03
+#define DB_TELEMETRY_RECEIVED 0x04
+#define DB_SEND_SUCCESSFULL 0x05
+#define DB_SEND_FAILED 0x06
+
+#define CURRENT_TELEMETRY_JSON_MAXSIZE 128
+char CURRENT_TELEMETRY_JSON[CURRENT_TELEMETRY_JSON_MAXSIZE]     = "Failure in providing telemetry data";
+char CURRENT_TELEMETRY_JSON_BUF[CURRENT_TELEMETRY_JSON_MAXSIZE] = "Failure in providing telemetry data";
+volatile bool WRITING_TELEMETRY_JSON                            = false;
+
+struct qitem_t
+{
+        uint8_t source;
+        union
+        {
+                int int_v;
+                void* vp_v;
+        };
+};
+#define QUEUE_SIZE 3
+QueueHandle_t Queue = xQueueCreate(QUEUE_SIZE, sizeof(qitem_t));
 // —————————————————————————————————————————————————————————————————————————
 //  webserver and request handlers
 // —————————————————————————————————————————————————————————————————————————
@@ -40,6 +76,12 @@ esp_err_t index_css_get_handler(httpd_req_t* req)
 {
         httpd_resp_set_type(req, "text/css");
         return httpd_resp_send(req, index_css_start, index_css_end - index_css_start);
+}
+esp_err_t telemetry_get_handler(httpd_req_t* req)
+{
+        httpd_resp_set_type(req, "application/json");
+        return httpd_resp_sendstr(req, (!WRITING_TELEMETRY_JSON) ? CURRENT_TELEMETRY_JSON
+                                                                 : "Failure in returning telemetry data. Try again.");
 }
 
 // —— POST
@@ -86,6 +128,9 @@ const httpd_uri_t index_js_get_uri = {
     .uri = "/dashboard/js/index.js", .method = HTTP_GET, .handler = index_js_get_handler, .user_ctx = NULL};
 const httpd_uri_t index_css_get_uri = {
     .uri = "/dashboard/css/index.css", .method = HTTP_GET, .handler = index_css_get_handler, .user_ctx = NULL};
+// telemetry
+const httpd_uri_t telemetry_get_uri = {
+    .uri = "/telemetry", .method = HTTP_GET, .handler = telemetry_get_handler, .user_ctx = NULL};
 // trajectory
 const httpd_uri_t trajectory_post_uri = {
     .uri = "/trajectory", .method = HTTP_POST, .handler = trajectory_post_handler, .user_ctx = NULL};
@@ -106,6 +151,7 @@ httpd_handle_t start_webserver()
                 httpd_register_uri_handler(server, &index_html_get_uri);
                 httpd_register_uri_handler(server, &index_js_get_uri);
                 httpd_register_uri_handler(server, &index_css_get_uri);
+                httpd_register_uri_handler(server, &telemetry_get_uri);
                 // trajectory
                 httpd_register_uri_handler(server, &trajectory_post_uri);
         }
@@ -117,9 +163,12 @@ httpd_handle_t start_webserver()
         return server;
 }
 
+// event handler
+
 // —————————————————————————————————————————————————————————————————————————
 //  main application
 // —————————————————————————————————————————————————————————————————————————
+void handle_error() {}
 extern "C" void app_main(void)
 {
         esp_err_t ret;
@@ -141,5 +190,119 @@ extern "C" void app_main(void)
         httpd_handle_t server = start_webserver();
         if (!server) ESP_ERROR_CHECK(ESP_FAIL);
 
-        while (true) vTaskDelay(pdMS_TO_TICKS(500));
+        while (true)
+        {
+                qitem_t qitem;
+
+                xQueueReceive(Queue, &qitem, portMAX_DELAY); // portMAX_DELAY will make it wait indefinetly since
+                                                             // INCLUDE_vTaskSuspend is 1
+                if (qitem.source == LORA_PACKET_RECEIVED)
+                { // in this case, stored value is an int indicating packet size in bytes
+                        uint8_t pck_data[MAX_PACKET_SIZE];
+                        int datasize = qitem.int_v;
+
+                        if (datasize > MAX_PACKET_SIZE || datasize < 0)
+                        {
+                                handle_error();
+                                continue;
+                        }
+                        // read data from FIFO register
+                        bool failed = false;
+                        for (int i = 0; i < datasize; i++)
+                        {
+                                int intres = LoRa_read_intbyte();
+                                if (intres < 0)
+                                {
+                                        failed = true;
+                                        break;
+                                        ;
+                                };
+                                pck_data[i] = static_cast<uint8_t>(intres);
+                        }
+                        if (failed)
+                        {
+                                handle_error();
+                                continue;
+                        }
+
+                        // load data to packet object
+                        packet_t* ppck = packet_t::from_buffer(pck_data, datasize);
+                        if (!ppck)
+                        {
+                                handle_error();
+                                continue;
+                        }
+
+                        // specific packet handling
+                        switch (ppck->get_type())
+                        {
+                        // tracking
+                        case TELEMETRY:
+                        { // update current telemetry buffer
+
+                                telemetry_packet_t* ptel = static_cast<telemetry_packet_t*>(ppck);
+
+                                // copy
+                                static uint8_t id = 0; // useful so the client can check if the telemetry was updated;
+                                id++;                  // it's fine to overflow
+
+                                int read = snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
+                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d}",
+                                                    get_angle_t(ptel->get_lat()), get_angle_t(ptel->get_lng()), id);
+                                if (read >= CURRENT_TELEMETRY_JSON_MAXSIZE || read < 0)
+                                {
+                                        handle_error();
+                                        break;
+                                }
+
+                                WRITING_TELEMETRY_JSON = true;
+                                memcpy(CURRENT_TELEMETRY_JSON, CURRENT_TELEMETRY_JSON_BUF,
+                                       CURRENT_TELEMETRY_JSON_MAXSIZE);
+                                WRITING_TELEMETRY_JSON = false;
+
+                                break;
+                        }
+                        default:
+                                break;
+
+                                // case TRAJECTORY_INTENTION:
+                                // {
+                                //         break;
+                                // }
+                                // case TRAJECTORY_INTENTION_OK:
+                                // {
+                                //         break;
+                                // }
+                                // case TRAJECTORY_CHUNK:
+                                // {
+                                //         break;
+                                // }
+                                // case TRAJECTORY_CHUNK_OK:
+                                // {
+                                //         break;
+                                // }
+                                // case TRAJECTORY_FLASHED:
+                                // {
+                                //         break;
+                                // }
+                                // case TRAJECTORY_FLASHED_OK:
+                                // {
+                                //         break;
+                                // }
+                                // case COMMUNICATION_FAILURE:
+                                // {
+                                //         break;
+                                // }
+                                // case COMMUNICATION_FAILURE_OK:
+                                // {
+                                //         break;
+                                // }
+                                // }
+                                //
+                        }
+
+                        // clear the garbage
+                        delete ppck;
+                }
+        }
 }
