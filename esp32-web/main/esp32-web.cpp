@@ -1,3 +1,5 @@
+// esp32-web.cpp
+
 #include "freertos/FreeRTOS.h"
 
 #include "Arduino.h"
@@ -181,9 +183,13 @@ void handle_error() {}
 extern "C" void app_main(void)
 {
         esp_err_t ret;
+        waypoint_t waypoint = {
+            .lat = static_cast<angle_t>(500), // stupid values so checkers see
+            .lng = static_cast<angle_t>(500), // this as wrong
+        };
 
         initArduino();
-        m5_display_start();
+        m5_display_start(&waypoint);
         LoRa_on_receive(callback_on_pck_rx);
 
         // nvs_flash
@@ -211,7 +217,7 @@ extern "C" void app_main(void)
                         uint8_t pck_data[MAX_PACKET_SIZE];
                         int datasize = qitem.int_v;
 
-                        if (datasize > MAX_PACKET_SIZE || datasize < 0)
+                        if (datasize > MAX_PACKET_SIZE || datasize <= 0)
                         {
                                 handle_error();
                                 continue;
@@ -251,14 +257,17 @@ extern "C" void app_main(void)
                         { // update current telemetry buffer
 
                                 telemetry_packet_t* ptel = static_cast<telemetry_packet_t*>(ppck);
+                                // update current waypoint
+                                waypoint.lat = get_angle_t(ptel->get_lat());
+                                waypoint.lng = get_angle_t(ptel->get_lng());
 
                                 // copy
                                 static uint8_t id = 0; // useful so the client can check if the telemetry was updated;
                                 id++;                  // it's fine to overflow
 
                                 int read = snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
-                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d,\"ok\":1}",
-                                                    get_angle_t(ptel->get_lat()), get_angle_t(ptel->get_lng()), id);
+                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d,\"ok\":1}", waypoint.lat,
+                                                    waypoint.lng, id);
                                 if (read >= CURRENT_TELEMETRY_JSON_MAXSIZE || read < 0)
                                 {
                                         handle_error();
