@@ -37,18 +37,18 @@
 					</tbody>
 				</table>
 			</div>
+			<button type="button" id="clearHistoryButton">clear history</button>
+			<button id="downloadHistoryButton">Download CSV</button>
 		</div>
 	</div>
 
-	<button type="button" id="clearTrajectoryButton">clear trajectory</button>
-	<button type="button" id="clearHistoryButton">clear history</button>
-	<button id="downloadHistoryButton">Download CSV</button>
-	<select id="trajectoryMode">
+	<button hidden type="button" id="clearTrajectoryButton">clear trajectory</button>
+	<select hidden id="trajectoryMode">
 		<option value="1">Patrol</option>
 		<option value="2">Hold</option>
 		<option value="3">Move</option>
 	</select>
-	<button type="button" id="sendTrajectoryButton">send trajectory</button>
+	<button hidden type="button" id="sendTrajectoryButton">send trajectory</button>
 
 	<script src="dashboard/js/index.js"></script>
 </body>
