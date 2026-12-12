@@ -1,9 +1,8 @@
 #pragma once
 
 #include <Arduino.h>
-#include "BMI270.h"
 #include <Wire.h>
-#include <TinyGPSPlus.h>
+#include <tinyGPSPlus.h>
 #include <M5Unified.h>
 
 struct GNSSPosition
@@ -22,7 +21,6 @@ struct Vector3
 struct IMUData
 {
     Vector3 acceleration;
-    Vector3 gyroscope;
 };
 
 class GNSS_DATA
@@ -30,7 +28,6 @@ class GNSS_DATA
   private:
     GNSSPosition position;
     
-    Vector3 magneticField;
 
     BMI270::BMI270 bmi270;
     TinyGPSPlus gps;
@@ -38,15 +35,11 @@ class GNSS_DATA
 
   public:
       void beginGPS();
-      bool beginMagnetometer();
 
       
       bool readPosition();
-      bool readMagneticField();
 
       GNSSPosition getPosition() const;
-      Vector3 getMagneticField() const;
-};
 
 
 
