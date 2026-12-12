@@ -1,56 +1,85 @@
 <!DOCTYPE html>
 <html lang="en">
 
-<head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-                integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-                integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+		<!-- leaflet -->
+		<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+		integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+		<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+			integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+		<!-- chart -->
+		<script
+			src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js">
+		</script>
 
-        <title>EMARA</title>
+		<title>EMARA</title>
 
-        <link rel="stylesheet" href="dashboard/css/index.css">
-</head>
+		<link rel="stylesheet" href="dashboard/css/index.css">
+	</head>
 
-<body>
-	<h1>Dashboard</h1>
-	<div class="dashboard-container">
-		<div id="map"></div>
+	<body>
+		<h1>Dashboard</h1>
+		<div class="dashboard-container">
+			<!-- map and history -->
+			<div class="top-row">
+				<div id="map"></div>
 
-		<div class="history-container">
-			<h2>Position history</h2>
+				<div class="history-container">
+					<h2>Position history</h2>
 
-			<div class="table-container">
-				<table id="historyTable">
-					<thead>
-						<tr>
-							<th>#</th>
-							<th>Latitude</th>
-							<th>Longitude</th>
-						</tr>
-					</thead>
-
-					<tbody id="historyTableBody">
-					</tbody>
-				</table>
+					<div class="table-container">
+						<table id="historyTable">
+							<thead>
+								<tr>
+									<th>#</th>
+									<th>Timestamp</th>
+									<th>Latitude</th>
+									<th>Longitude</th>
+								</tr>
+							</thead>
+							<tbody id="historyTableBody"></tbody>
+						</table>
+					</div>
+				</div>
 			</div>
-			<button type="button" id="clearHistoryButton">clear history</button>
-			<button id="downloadHistoryButton">Download CSV</button>
+
+			<!-- history buttons -->
+			<div class="history-controls">
+				<button type="button" id="clearHistoryButton">
+					Clear history
+				</button>
+				<button type="button" id="downloadHistoryButton">
+					Download CSV
+				</button>
+			</div>
+
+			<!-- graphs -->
+			<div class="graphs-container">
+				<div class="graph">
+					<h2>Latitude over time</h2>
+					<canvas id="latitudeChart"></canvas>
+				</div>
+
+				<div class="graph">
+					<h2>Longitude over time</h2>
+					<canvas id="longitudeChart"></canvas>
+				</div>
+			</div>
 		</div>
-	</div>
 
-	<button hidden type="button" id="clearTrajectoryButton">clear trajectory</button>
-	<select hidden id="trajectoryMode">
-		<option value="1">Patrol</option>
-		<option value="2">Hold</option>
-		<option value="3">Move</option>
-	</select>
-	<button hidden type="button" id="sendTrajectoryButton">send trajectory</button>
+		<!-- trajectory buttons -->
+		<button hidden type="button" id="clearTrajectoryButton">clear trajectory</button>
+		<select hidden id="trajectoryMode">
+			<option value="1">Patrol</option>
+			<option value="2">Hold</option>
+			<option value="3">Move</option>
+		</select>
+		<button hidden type="button" id="sendTrajectoryButton">send trajectory</button>
 
-	<script src="dashboard/js/index.js"></script>
-</body>
+		<script src="dashboard/js/index.js"></script>
+	</body>
 
 </html>
