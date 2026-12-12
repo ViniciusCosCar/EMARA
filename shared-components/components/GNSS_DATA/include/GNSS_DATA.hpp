@@ -28,8 +28,6 @@ class GNSS_DATA
   private:
     GNSSPosition position;
     
-
-    BMI270::BMI270 bmi270;
     TinyGPSPlus gps;
     HardwareSerial GNSSSerial{1};
 
