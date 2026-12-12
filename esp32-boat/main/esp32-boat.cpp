@@ -1,4 +1,4 @@
-
+#include "GNSS_DATA.hpp"
 #include "Arduino.h"
 #include "LoRa.hpp"
 #include "packet.hpp"
@@ -9,6 +9,8 @@ using namespace Packet;
 using namespace Trajectory;
 
 #define SEND_INTERVAL_MS 100
+GNSS_DATA gnss;
+GNSSPosition pos;
 
 extern "C" void app_main(void)
 {
@@ -22,13 +24,18 @@ extern "C" void app_main(void)
         }
         Serial.println("Lora initialization was a sucess");
 
+        if(!gnss.readPosition())
+        {
+                Serial.println("GNSS: No data");
+        }
+        pos = gnss.getPosition();
         uint8_t buffer[MAX_PACKET_SIZE];
         while (true)
         {
 
                 // TODO: use actual GNSS data
-                waypoint_t pos = {.lat = static_cast<angle_t>(0), .lng = static_cast<angle_t>(0)};
-                telemetry_packet_t telemetry(pos.lat, pos.lng);
+                
+                telemetry_packet_t telemetry(pos.latitude, pos.longitude);
 
                 size_t size = telemetry.serialize(buffer, sizeof buffer);
                 if (size == 0)
@@ -37,9 +44,10 @@ extern "C" void app_main(void)
                 }
                 else if (LoRa_send_chunk(buffer, size) == size)
                 {
-                        Serial.println("   //---//---//   ");
+                        Serial.println("Telemetry:");
                         telemetry.print();
-                        Serial.println("   //---//---//   ");
+                        Serial.printf("Longitude: %.7f\n", pos.longitude);
+                        Serial.printf("Latitude: %.7f\n", pos.latitude);        
                 }
                 else
                 {
