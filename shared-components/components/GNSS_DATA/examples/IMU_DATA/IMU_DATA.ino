@@ -34,8 +34,8 @@ void loop()
   {
     GNSSPosition position = gnss.getPosition();
 
-   Serial.printf("Latitude: %.6f\n", position.latitude);
-   Serial.printf("Longitude: %.6f\n", position.longitude);
+   Serial.printf("Latitude: %.7f\n", position.latitude);
+   Serial.printf("Longitude: %.7f\n", position.longitude);
   }
   else
   {

@@ -1,0 +1,54 @@
+#pragma once
+
+#include <Arduino.h>
+#include <Wire.h>
+#include <TinyGPSPlus.h>
+#include <M5Unified.h>
+
+struct GNSSPosition
+{
+  double latitude = 0.0;
+  double longitude = 0.0;
+};
+
+struct Vector3
+{
+  float x = 0.0f;
+  float y = 0.0f;
+  float z = 0.0f;
+};
+
+struct IMUData
+{
+    Vector3 acceleration;
+};
+
+class GNSS_DATA
+{
+  private:
+    GNSSPosition position;
+    
+
+    TinyGPSPlus gps;
+    HardwareSerial GNSSSerial{1};
+
+  public:
+      void beginGPS();
+
+      
+      bool readPosition();
+
+      GNSSPosition getPosition() const;
+};
+
+
+class CORE2_IMU
+{
+  private:
+    IMUData data;
+
+  public:
+    bool readIMU();
+
+    IMUData getData() const;
+};

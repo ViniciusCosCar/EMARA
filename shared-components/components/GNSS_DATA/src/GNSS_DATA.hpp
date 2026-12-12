@@ -1,9 +1,8 @@
 #pragma once
 
 #include <Arduino.h>
-#include "BMI270.h"
 #include <Wire.h>
-#include <tinyGPSPlus.h>
+#include <TinyGPSPlus.h>
 #include <M5Unified.h>
 
 struct GNSSPosition
@@ -30,7 +29,6 @@ class GNSS_DATA
     GNSSPosition position;
     
 
-    BMI270::BMI270 bmi270;
     TinyGPSPlus gps;
     HardwareSerial GNSSSerial{1};
 
@@ -41,7 +39,7 @@ class GNSS_DATA
       bool readPosition();
 
       GNSSPosition getPosition() const;
-
+};
 
 
 class CORE2_IMU
@@ -54,3 +52,4 @@ class CORE2_IMU
 
     IMUData getData() const;
 };
+
