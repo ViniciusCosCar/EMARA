@@ -16,7 +16,11 @@ extern "C" void app_main(void)
 {
         initArduino();
         Serial.begin(9600);
-
+        auto cfg = M5.config();
+        M5.begin(cfg);
+        gnss.beginGPS();
+        Serial.println("GPS initialization was a sucess");
+       
         if (!LoRa_init())
         {
                 Serial.println("Lora initialization failed");
@@ -24,15 +28,17 @@ extern "C" void app_main(void)
         }
         Serial.println("Lora initialization was a sucess");
 
-        if(!gnss.readPosition())
-        {
-                Serial.println("GNSS: No data");
-        }
-        pos = gnss.getPosition();
+       
         uint8_t buffer[MAX_PACKET_SIZE];
         while (true)
         {
-
+                 M5.update(); 
+                 if(!gnss.readPosition())
+                {
+                Serial.println("GNSS: No data");
+                }
+                pos = gnss.getPosition();
+                
                 // TODO: use actual GNSS data
                 
                 telemetry_packet_t telemetry(pos.latitude, pos.longitude);
