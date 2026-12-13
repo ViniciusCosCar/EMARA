@@ -57,7 +57,7 @@ Once the trajectory is received by the ESP32-boat, which is also connected via U
 
 >[!NOTE]
 >1. Currently, both the SSID and password of the ESP32-web network will be printed to the serial monitor, but this behaviour might be removed in future versions.
->2. Wether or not the initial position should be included is currently under discussion, which means that this position might be excluded in future versions.
+>2. Whether or not the initial position should be included is currently under discussion, which means that this position might be excluded in future versions.
 >3.  See the Trajectory Following Modes sub-section.
 >4. There currently is neither any form of trajectory nor json validation, which means that the server “belives” in any text sent through this post request and will blindly forward it to ESP32-boat. This is obviously a huge issue, but solutions will only start to be discussed after 22-dec.
 >5. At the early stages of this project, the trajectory following algorithm used will follow the trajectory linearly, meaning that it will not try to balance motor's intensity based on current acceleration in order to counter water's drag. However, we do plan to work on it at the A8 stage: programmed to start dev. at day 29-Nov.
@@ -75,64 +75,3 @@ Once the trajectory is received by the ESP32-boat, which is also connected via U
 	
 - Move:
 	If ESP32-boat is in Move mode, it will follow the trajectory until the last coordinate, but not hold the position, meaning that no reaction will be made against water drag.
-
-## Planning
-
-| Nº da Atividade | Designação              | Descrição                                                                                                                    | Início | Fim    |
-| --------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
-| A1              | Dashboard I             | Implementação de um servidor web no ESP32-web e desenvolvimento do sistema de definição e envio de trajetórias.              | 08-Nov | 14-Nov |
-| A2              | Comunicação UART        | Desenvolvimento da comunicação série entre ESP32 e o módulo LoRa-E5.                                                         | 08-Nov | 14-Nov |
-| A3              | Comunicação LoRa        | Desenvolvimento da comunicação LoRa entre os dois ESP32 através dos módulos LoRa-E5.                                         | 08-Nov | 21-Nov |
-| A4              | Protótipo I             | Teste do sistema de comunicação: testar comunicação entre ESP32-web e ESP32-boat.                                            | 22-Nov | 22-Nov |
-| A5              | Navegação e Motores I   | Desenvolvimento de um sistema básico de controlo dos motores com base numa trajetória predefinida (Move e Patrol)            | 22-Nov | 28-Nov |
-| A6              | Navegação e Motores II  | Leitura da IMU de 9 eixos e envio da posição GNSS ao ESP32-web + atualização da posição do barco na Dashboard0.              | 22-Nov | 28-Nov |
-| A7              | Protótipo II            | Repetir testes da etapa A4 e testar o funcionamento do sistema de navegação desenvolvido na etapa A5.                        | 29-Nov | 29-Nov |
-| A8              | Navegação e Motores III | Desenvolvimento de um sistema de adaptação da trajetória com base nos dados obtidos pela IMU e pelo GNSS implementados na etapa A5, e desenvolver modo Hold | 29-Nov | 09-Dec |
-| A9              | Dashboard III           | Desenvolvimento de uma nova interface gráfica com foco na usabilidade e na apresentação da informação.                       | 29-Nov | 09-Dec |
-| A10             | Produto Final           | Aperfeiçoamento estrutural do protótipo e do seu aspeto visual.                                                              | 10-Dec | 10-Dec |
-| A11             | Validação Final         | Repetição da etapa A7 com o sistema aperfeiçoado.                                                                            | 11-Dec | 12-Dec |
-
-## Trajectory
-
-### Trajectory Following Mode
-
-**enum**
-```c
-{
-	Patrol = 1,
-	Hold = 2,
-	Move = 3
-}
-```
-### JSON format
-
-**Example**
-```c
-{
-    "mode": 1,
-    "waypoints": [
-        {
-            "lat": 51.505,
-            "lng": -0.09
-        },
-        {
-            "lat": 51.506,
-            "lng": -0.08
-        },
-        {
-            "lat": 51.507,
-            "lng": -0.07
-        }
-    ]
-}
-```
-
-### LoRa communication
->[!WARNING]
-> M5Unified is vendored locally instead of being pulled via
->
->    ```sh
->       idf.py add-dependency "m5stack/m5unified^0.3.0"
->   ```
->
-> because this version is not compatible with our current toolchain and required a small change (isfinite -> std::isfinite, in src/utility/Power_Class.inl:3005). Using the managed component could overwrite these changes during reconfiguration.
