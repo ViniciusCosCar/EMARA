@@ -1,4 +1,3 @@
-
 #include "M5Unified.h"
 #include "app_wifi.h"
 
@@ -8,6 +7,7 @@
 #include "freertos/task.h"
 #include "inttypes.h"
 #include "sdkconfig.h"
+#include "trajectory.hpp"
 
 namespace UI
 {
@@ -65,11 +65,46 @@ void battery(int x, int y, int percentage)
         M5.Display.setCursor(x + w + 7, y + 4);
         M5.Display.printf("%d%%", percentage);
 }
+
+bool validPosition(const Trajectory::waypoint_t* waypoint)
+{
+        if (!waypoint) return false;
+
+        return std::isfinite(waypoint->lat) && std::isfinite(waypoint->lng) && waypoint->lat >= -90.0 &&
+               waypoint->lat <= 90.0 && waypoint->lng >= -180.0 && waypoint->lng <= 180.0;
+}
+void coordinates(const Trajectory::waypoint_t* waypoint)
+{
+        if (!validPosition(waypoint))
+        {
+                M5.Display.setTextColor(ORANGE, PANEL);
+                M5.Display.setCursor(12, 157);
+                M5.Display.print("WAITING FOR POSITION");
+                return;
+        }
+
+        M5.Display.setTextColor(GREY, PANEL);
+        M5.Display.setCursor(12, 153);
+        M5.Display.print("LAT:");
+
+        M5.Display.setTextColor(WHITE, PANEL);
+        M5.Display.setCursor(48, 153);
+        M5.Display.printf("%.7f", static_cast<double>(waypoint->lat));
+
+        M5.Display.setTextColor(GREY, PANEL);
+        M5.Display.setCursor(12, 168);
+        M5.Display.print("LNG:");
+
+        M5.Display.setTextColor(WHITE, PANEL);
+        M5.Display.setCursor(48, 168);
+        M5.Display.printf("%.7f", static_cast<double>(waypoint->lng));
+}
 } // namespace UI
 
-void display_task(void*)
+void display_task(void* pvwaypt)
 {
-        char dashboard_ip[24] = "Waiting for IP";
+        char dashboard_ip[24]          = "Waiting for IP";
+        Trajectory::waypoint_t* pwaypt = (Trajectory::waypoint_t*)pvwaypt;
 
         while (true)
         {
@@ -130,10 +165,9 @@ void display_task(void*)
                 UI::panel(4, 135, M5.Display.width() - 8, 38, UI::GREEN);
 
                 UI::title("GNSS POSITION", 12, 140, UI::GREEN);
+                UI::coordinates(pwaypt);
 
                 M5.Display.setTextColor(UI::YELLOW, UI::PANEL);
-                M5.Display.setCursor(12, 156);
-                M5.Display.printf("LAT: ?   LNG: ?");
 
                 // FOOTER
                 M5.Display.drawFastHLine(4, M5.Display.height() - 12, M5.Display.width() - 8, UI::GREY);
@@ -153,12 +187,12 @@ void display_task(void*)
         }
 }
 
-extern "C" void m5_display_start(void)
+extern "C" void m5_display_start(Trajectory::waypoint_t* pwaypt)
 {
         M5.begin();
 
         M5.Display.setRotation(1);
         M5.Display.setTextSize(1);
 
-        xTaskCreate(display_task, "m5_display", 4096, nullptr, 1, nullptr);
+        xTaskCreate(display_task, "m5_display", 4096, static_cast<void*>(pwaypt), 1, nullptr);
 }

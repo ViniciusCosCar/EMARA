@@ -1,3 +1,4 @@
+
 #pragma once
 
 #ifdef __cplusplus
@@ -5,7 +6,8 @@ extern "C"
 {
 #endif
 
-        void m5_display_start(void);
+#include "trajectory.hpp"
+        void m5_display_start(Trajectory::waypoint_t*);
 
 #ifdef __cplusplus
 }

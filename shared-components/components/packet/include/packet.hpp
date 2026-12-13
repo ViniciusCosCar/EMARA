@@ -1,3 +1,5 @@
+// packet header
+
 #pragma once
 
 #include "trajectory.hpp"
@@ -35,8 +37,6 @@ typedef enum : uint8_t
 
         COMMUNICATION_FAILURE,
         COMMUNICATION_FAILURE_OK,
-
-        N_PACKET_TYPES
 
 } packet_type_t;
 // --------------------------------------------------------
@@ -167,7 +167,7 @@ class trajectory_chunk_ok_packet_t : public packet_t
         }
 
         packet_id_t get_communication_id() const { return communication_id; }
-        uint8_t packet_get_chunk_n() const { return chunk_n; }
+        uint8_t get_chunk_n() const { return chunk_n; }
 
         size_t serialize(uint8_t* buf, size_t buf_size) const override;
         bool deserialize(const uint8_t* buf, size_t buf_size) override;
@@ -197,7 +197,7 @@ class trajectory_flashed_packet_t : public packet_t
 class trajectory_flashed_ok_packet_t : public packet_t
 {
       protected:
-        packet_id_t communication_id;
+        packet_id_t communication_id = 0;
 
       public:
         trajectory_flashed_ok_packet_t() : packet_t(TRAJECTORY_FLASHED_OK) {}
@@ -217,7 +217,7 @@ class communication_failure_packet_t : public packet_t
 {
       private:
       protected:
-        packet_id_t communication_id;
+        packet_id_t communication_id = 0;
         uint8_t error_code;
 
       public:
@@ -240,7 +240,7 @@ class communication_failure_packet_t : public packet_t
 class communication_failure_ok_packet_t : public packet_t
 {
       protected:
-        packet_id_t communication_id;
+        packet_id_t communication_id = 0;
 
       public:
         communication_failure_ok_packet_t() : packet_t(COMMUNICATION_FAILURE_OK) {}

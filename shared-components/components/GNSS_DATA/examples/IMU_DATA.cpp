@@ -1,58 +1,45 @@
-#include <M5Unified.h>
-#include "GNSS.hpp"
+#include "GNSS_DATA.hpp"
 
 CORE2_IMU imu;
 GNSS_DATA gnss;
 
 void setup()
 {
-    auto cfg = M5.config();
-    M5.begin(cfg);
+  auto cfg = M5.config();
+  M5.begin(cfg);
 
-    Serial.begin(115200);
+  Serial.begin(115200);
+  delay(100);
+  gnss.beginGPS();
 
-    gnss.beginGPS();
-
-    if (!gnss.beginMagnetometer())
-        Serial.println("Erro ao inicializar magnetometro.");
-
-    Serial.println("Sistema inicializado.");
+  Serial.println("Sistema inicializado.");
+  
 }
 
 void loop()
 {
-    M5.update();
+  M5.update();
+    
+  if (imu.readIMU())
+  {
+    IMUData data = imu.getData();
 
-    if (imu.readIMU())
-    {
-        IMUData data = imu.getData();
+    Serial.printf("Accel: %.2f, %.2f, %.2f\n",
+                  data.acceleration.x,
+                  data.acceleration.y,
+                  data.acceleration.z);
+  }
 
-        Serial.printf("Accel: %.2f, %.2f, %.2f\n",
-                      data.acceleration.x,
-                      data.acceleration.y,
-                      data.acceleration.z);
+  if (gnss.readPosition())
+  {
+    GNSSPosition position = gnss.getPosition();
 
-        Serial.printf("Gyro: %.2f, %.2f, %.2f\n",
-                      data.gyroscope.x,
-                      data.gyroscope.y,
-                      data.gyroscope.z);
-    }
-
-    if (gnss.readPosition())
-    {
-        GNSSPosition position = gnss.getPosition();
-
-        Serial.printf("Latitude: %.6f\n", position.latitude);
-        Serial.printf("Longitude: %.6f\n", position.longitude);
-    }
-    if (gnss.readMagneticField())
-    {
-        Vector3 mag = gnss.getMagneticField();
-
-        Serial.printf("Magnetometer: %.2f, %.2f, %.2f\n",
-                      mag.x, mag.y, mag.z);
-    }
-
-    delay(10);
+   Serial.printf("Latitude: %.6f\n", position.latitude);
+   Serial.printf("Longitude: %.6f\n", position.longitude);
+  }
+  else
+  {
+    Serial.println("GNSS: sem posiçao (sem fix ou sem  dados)");
+  }
 }
 
