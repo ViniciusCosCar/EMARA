@@ -64,3 +64,24 @@ flowchart LR
 - Improve synchronization when sharing telemetry between application and HTTP tasks.
 - Add communication reliability mechanisms, including acknowledgements and retransmissions.
 - Improve telemetry history management and error handling.
+
+## Build
+
+### Requirements
+
+- [ESP-IDF](https://github.com/espressif/esp-idf) v6.0.2
+- Python and the ESP-IDF development environment properly configured.
+
+### Instructions
+
+From the project directory, run:
+
+```bash
+idf.py reconfigure
+idf.py build
+```
+
+And this command to modify anything needed:
+```bash
+idf.py menuconfig
+```
