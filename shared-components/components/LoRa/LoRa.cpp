@@ -23,16 +23,13 @@ bool LoRa_init(void)
         SPI.begin(LORA_SCLK, LORA_MISO, LORA_MOSI, -1);
 
         LoRa.setSPI(&SPI);
-
         LoRa.setPins(CS_PIN, RST_PIN, IRQ_PIN);
 
-        LoRa.setTxPower(LORA_TX_POWER);
-
-        LoRa.setSignalBandwidth(LORA_BW);
-
-        LoRa.setSpreadingFactor(LORA_SF);
-
         if (!LoRa.begin(LORA_FREQ)) return false;
+
+        LoRa.setTxPower(LORA_TX_POWER);
+        LoRa.setSignalBandwidth(LORA_BW);
+        LoRa.setSpreadingFactor(LORA_SF);
 
         return true;
 }
@@ -50,14 +47,16 @@ size_t LoRa_send_chunk(const uint8_t* data, size_t len)
 
         if (size != len)
         {
-                LoRa.endPacket();
                 return 0;
         }
-        // enter TX mode
-        if (!LoRa.endPacket()) return 0;
+
+        // transmit the complete packet
+        LoRa.endPacket();
 
         return size;
 }
+
+void LoRa_start_receive() { LoRa.receive(); }
 
 // partially blocking reading function
 size_t LoRa_receive(uint8_t* buffer, size_t max_len)

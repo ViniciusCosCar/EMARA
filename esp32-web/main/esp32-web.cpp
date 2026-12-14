@@ -7,13 +7,12 @@
 #include "app_wifi.h"
 #include "esp_err.h"
 #include "esp_http_server.h"
-#include "freertos/idf_additions.h"
-#include "freertos/projdefs.h"
 #include "m5_display.h"
 #include "nvs_flash.h"
 #include "packet.hpp"
 #include "trajectory.hpp"
 #include "utils.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -30,298 +29,246 @@ extern const char index_js_end[] asm("_binary_index_js_end");
 extern const char index_css_start[] asm("_binary_index_css_start");
 extern const char index_css_end[] asm("_binary_index_css_end");
 
-// interrupt source bits
-/*
- * The prefix points to the desired receiver task:
- * 	* LORA -> system_lora_machine_state()
- * 	* DB -> system_dashboard_machine_state()
- * */
-#define LORA_PACKET_RECEIVED 0x01
-
-#define DB_SEND_TRAJECTORY 0x02
-#define DB_CANCEL_SEND 0x03
-#define DB_TELEMETRY_RECEIVED 0x04
-#define DB_SEND_SUCCESSFULL 0x05
-#define DB_SEND_FAILED 0x06
-
 #define CURRENT_TELEMETRY_JSON_MAXSIZE 128
+
 char CURRENT_TELEMETRY_JSON[CURRENT_TELEMETRY_JSON_MAXSIZE]     = "{\"ok\":0}";
 char CURRENT_TELEMETRY_JSON_BUF[CURRENT_TELEMETRY_JSON_MAXSIZE] = "{\"ok\":0}";
-volatile bool WRITING_TELEMETRY_JSON                            = false;
 
-struct qitem_t
-{
-        uint8_t source;
-        union
-        {
-                int int_v;
-                void* vp_v;
-        };
-};
-#define QUEUE_SIZE 3
-QueueHandle_t Queue = xQueueCreate(QUEUE_SIZE, sizeof(qitem_t));
-// —————————————————————————————————————————————————————————————————————————
-//  webserver and request handlers
-// —————————————————————————————————————————————————————————————————————————
-// —— GET
-// index
+volatile bool WRITING_TELEMETRY_JSON = false;
+
+// ---------------------------------------------------------
+// HTTP SERVER AND REQUEST HANDLERS
+// ---------------------------------------------------------
+
+// GET: index
 esp_err_t index_html_get_handler(httpd_req_t* req)
 {
         httpd_resp_set_type(req, "text/html");
         return httpd_resp_send(req, index_html_start, index_html_end - index_html_start);
 }
+
 esp_err_t index_js_get_handler(httpd_req_t* req)
 {
         httpd_resp_set_type(req, "application/javascript");
         return httpd_resp_send(req, index_js_start, index_js_end - index_js_start);
 }
+
 esp_err_t index_css_get_handler(httpd_req_t* req)
 {
         httpd_resp_set_type(req, "text/css");
         return httpd_resp_send(req, index_css_start, index_css_end - index_css_start);
 }
+
+// GET: telemetry
 esp_err_t telemetry_get_handler(httpd_req_t* req)
 {
         httpd_resp_set_type(req, "application/json");
+
         return httpd_resp_sendstr(req, (!WRITING_TELEMETRY_JSON) ? CURRENT_TELEMETRY_JSON
                                                                  : "Failure in returning telemetry data. Try again.");
 }
 
-// —— POST
-// trajectory
+// POST: trajectory
 esp_err_t trajectory_post_handler(httpd_req_t* req)
 {
         char buf[128];
-        int ret, remaining = req->content_len;
+        int ret;
+        int remaining = req->content_len;
 
         httpd_resp_set_type(req, "text/plain");
 
         LOGFI(TAG, "============ TRAJECTORY RECEIVED ============");
+
         while (remaining > 0)
         {
-                // read data for the request
-                if ((ret = httpd_req_recv(req, buf, (remaining < sizeof buf) ? (remaining) : (sizeof buf))) <= 0)
+                if ((ret = httpd_req_recv(req, buf, (remaining < sizeof(buf)) ? remaining : sizeof(buf))) <= 0)
                 {
-                        if (ret == HTTPD_SOCK_ERR_TIMEOUT)
-                        {
-                                // retry receiving if timeout occoured
-                                continue;
-                        }
+                        if (ret == HTTPD_SOCK_ERR_TIMEOUT) continue;
+
                         httpd_resp_sendstr(req, "Trajectory reception failed");
                         return ESP_FAIL;
                 }
-                remaining -= ret;
 
-                // log data received
+                remaining -= ret;
                 LOGFI(TAG, "%.*s", ret, buf);
         }
+
         LOGFI(TAG, "=============================================");
 
-        // end response
         httpd_resp_sendstr(req, "Trajectory received successfully");
 
         return ESP_OK;
 }
 
-// —— uri
-// index
+// ---------------------------------------------------------
+// URI DEFINITIONS
+// ---------------------------------------------------------
+
 const httpd_uri_t index_html_get_uri = {
     .uri = "/", .method = HTTP_GET, .handler = index_html_get_handler, .user_ctx = NULL};
+
 const httpd_uri_t index_js_get_uri = {
     .uri = "/dashboard/js/index.js", .method = HTTP_GET, .handler = index_js_get_handler, .user_ctx = NULL};
+
 const httpd_uri_t index_css_get_uri = {
     .uri = "/dashboard/css/index.css", .method = HTTP_GET, .handler = index_css_get_handler, .user_ctx = NULL};
-// telemetry
+
 const httpd_uri_t telemetry_get_uri = {
     .uri = "/telemetry", .method = HTTP_GET, .handler = telemetry_get_handler, .user_ctx = NULL};
-// trajectory
+
 const httpd_uri_t trajectory_post_uri = {
     .uri = "/trajectory", .method = HTTP_POST, .handler = trajectory_post_handler, .user_ctx = NULL};
 
-// —— webserver
+// ---------------------------------------------------------
+// WEB SERVER
+// ---------------------------------------------------------
+
 httpd_handle_t start_webserver()
 {
-
         httpd_handle_t server = NULL;
         httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-        esp_err_t ret;
 
-        ret = httpd_start(&server, &config);
+        esp_err_t ret = httpd_start(&server, &config);
+
         if (ret == ESP_OK)
         {
                 ESP_LOGI(TAG, "Server started successfully, registering URI handlers...");
-                // index
+
                 httpd_register_uri_handler(server, &index_html_get_uri);
                 httpd_register_uri_handler(server, &index_js_get_uri);
                 httpd_register_uri_handler(server, &index_css_get_uri);
                 httpd_register_uri_handler(server, &telemetry_get_uri);
-                // trajectory
                 httpd_register_uri_handler(server, &trajectory_post_uri);
         }
         else
         {
-                ESP_LOGI(TAG, "Failed to start the server");
+                ESP_LOGE(TAG, "Failed to start the server");
         }
 
         return server;
 }
 
-// event handler
-void callback_on_pck_rx(int packet_len)
-{
-        qitem_t qitem = {
-            .source = LORA_PACKET_RECEIVED,
-            .int_v  = packet_len,
-        };
-        xQueueSendFromISR(Queue, &qitem, nullptr);
-}
+// ---------------------------------------------------------
+// MAIN APPLICATION
+// ---------------------------------------------------------
 
-// —————————————————————————————————————————————————————————————————————————
-//  main application
-// —————————————————————————————————————————————————————————————————————————
-void handle_error() {}
+void handle_error() { ESP_LOGE(TAG, "Error somewhere :)"); }
+
 extern "C" void app_main(void)
 {
         esp_err_t ret;
-        waypoint_t waypoint = {
-            .lat = static_cast<angle_t>(500), // stupid values so checkers see
-            .lng = static_cast<angle_t>(500), // this as wrong
-        };
 
+        waypoint_t waypoint = {.lat = static_cast<angle_t>(500), .lng = static_cast<angle_t>(500)};
+
+        // Arduino initialization
         initArduino();
-        m5_display_start(&waypoint);
-        LoRa_on_receive(callback_on_pck_rx);
 
-        // nvs_flash
+        // Display initialization
+        m5_display_start(&waypoint);
+
+        // LoRa initialization
+        if (!LoRa_init())
+        {
+                ESP_LOGE(TAG, "LoRa init failed");
+                ESP_ERROR_CHECK(ESP_FAIL);
+        }
+
+        ESP_LOGI(TAG, "LoRa initialized successfully");
+
+        // NVS initialization
         ret = nvs_flash_init();
+
         if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND)
         {
                 ESP_ERROR_CHECK(nvs_flash_erase());
                 ESP_ERROR_CHECK(nvs_flash_init());
         }
-        // wifi
+
+        // Wi-Fi initialization
         ESP_ERROR_CHECK(wifi_init_apsta());
 
-        // webserver
+        // Webserver initialization
         httpd_handle_t server = start_webserver();
+
         if (!server) ESP_ERROR_CHECK(ESP_FAIL);
+
+        // Start LoRa reception
+        LoRa_start_receive();
+
+        ESP_LOGI(TAG, "LoRa reception started");
+
+        // -----------------------------------------------------
+        // MAIN LOOP
+        // -----------------------------------------------------
 
         while (true)
         {
-                qitem_t qitem;
+                uint8_t pck_data[MAX_PACKET_SIZE];
 
-                xQueueReceive(Queue, &qitem, portMAX_DELAY); // portMAX_DELAY will make it wait indefinetly since
-                                                             // INCLUDE_vTaskSuspend is 1
-                if (qitem.source == LORA_PACKET_RECEIVED)
-                { // in this case, stored value is an int indicating packet size in bytes
-                        uint8_t pck_data[MAX_PACKET_SIZE];
-                        int datasize = qitem.int_v;
+                // Poll LoRa for incoming packets
+                size_t datasize = LoRa_receive(pck_data, sizeof(pck_data));
 
-                        if (datasize > MAX_PACKET_SIZE || datasize <= 0)
-                        {
-                                handle_error();
-                                continue;
-                        }
-                        // read data from FIFO register
-                        bool failed = false;
-                        for (int i = 0; i < datasize; i++)
-                        {
-                                int intres = LoRa_read_intbyte();
-                                if (intres < 0)
-                                {
-                                        failed = true;
-                                        break;
-                                        ;
-                                };
-                                pck_data[i] = static_cast<uint8_t>(intres);
-                        }
-                        if (failed)
-                        {
-                                handle_error();
-                                continue;
-                        }
-
-                        // load data to packet object
-                        packet_t* ppck = packet_t::from_buffer(pck_data, datasize);
-                        if (!ppck)
-                        {
-                                handle_error();
-                                continue;
-                        }
-
-                        // specific packet handling
-                        switch (ppck->get_type())
-                        {
-                        // tracking
-                        case TELEMETRY:
-                        { // update current telemetry buffer
-
-                                telemetry_packet_t* ptel = static_cast<telemetry_packet_t*>(ppck);
-                                // update current waypoint
-                                waypoint.lat = get_angle_t(ptel->get_lat());
-                                waypoint.lng = get_angle_t(ptel->get_lng());
-
-                                // copy
-                                static uint8_t id = 0; // useful so the client can check if the telemetry was updated;
-                                id++;                  // it's fine to overflow
-
-                                int read = snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
-                                                    "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d,\"ok\":1}", waypoint.lat,
-                                                    waypoint.lng, id);
-                                if (read >= CURRENT_TELEMETRY_JSON_MAXSIZE || read < 0)
-                                {
-                                        handle_error();
-                                        break;
-                                }
-
-                                WRITING_TELEMETRY_JSON = true;
-                                memcpy(CURRENT_TELEMETRY_JSON, CURRENT_TELEMETRY_JSON_BUF,
-                                       CURRENT_TELEMETRY_JSON_MAXSIZE);
-                                WRITING_TELEMETRY_JSON = false;
-
-                                break;
-                        }
-                        default:
-                                break;
-
-                                // case TRAJECTORY_INTENTION:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_INTENTION_OK:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_CHUNK:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_CHUNK_OK:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_FLASHED:
-                                // {
-                                //         break;
-                                // }
-                                // case TRAJECTORY_FLASHED_OK:
-                                // {
-                                //         break;
-                                // }
-                                // case COMMUNICATION_FAILURE:
-                                // {
-                                //         break;
-                                // }
-                                // case COMMUNICATION_FAILURE_OK:
-                                // {
-                                //         break;
-                                // }
-                                // }
-                                //
-                        }
-
-                        // clear the garbage
-                        delete ppck;
+                if (datasize == 0)
+                {
+                        vTaskDelay(pdMS_TO_TICKS(100));
+                        continue;
                 }
+
+                ESP_LOGI(TAG, "Received LoRa packet: %u bytes", static_cast<unsigned>(datasize));
+
+                // Deserialize packet
+                packet_t* ppck = packet_t::from_buffer(pck_data, datasize);
+
+                if (!ppck)
+                {
+                        handle_error();
+                        continue;
+                }
+
+                // Handle packet
+                switch (ppck->get_type())
+                {
+                case TELEMETRY:
+                {
+                        telemetry_packet_t* ptel = static_cast<telemetry_packet_t*>(ppck);
+
+                        // Update waypoint
+                        waypoint.lat = get_angle_t(ptel->get_lat());
+                        waypoint.lng = get_angle_t(ptel->get_lng());
+
+                        // Update telemetry ID
+                        static uint8_t id = 0;
+                        id++;
+
+                        int read =
+                            snprintf(CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE,
+                                     "{\"lat\":%.7f,\"lng\":%.7f,\"id\":%d,\"ok\":1}", waypoint.lat, waypoint.lng, id);
+
+                        if (read < 0 || read >= CURRENT_TELEMETRY_JSON_MAXSIZE)
+                        {
+                                handle_error();
+                                delete ppck;
+                                continue;
+                        }
+
+                        // Update shared JSON
+                        WRITING_TELEMETRY_JSON = true;
+
+                        memcpy(CURRENT_TELEMETRY_JSON, CURRENT_TELEMETRY_JSON_BUF, CURRENT_TELEMETRY_JSON_MAXSIZE);
+
+                        WRITING_TELEMETRY_JSON = false;
+
+                        ESP_LOGI(TAG, "Telemetry updated: %s", CURRENT_TELEMETRY_JSON);
+
+                        break;
+                }
+
+                default:
+                        ESP_LOGW(TAG, "Unknown packet type: %d", ppck->get_type());
+                        break;
+                }
+
+                // Free packet
+                delete ppck;
         }
 }
