@@ -1,87 +1,75 @@
-# EMARA Tracker
+# EMARA
+
+<img width="1254" height="1254" alt="Emblema EMARA_ Estação Aquática" src="https://github.com/user-attachments/assets/f22b142a-7376-4df2-b7e2-14f6463b9cbc" />
 
 ## Overview
 
-This branch contains the implementation of the tracking system.
+The main idea of this project is to develop a cheap and lightweight application for an autonomous boat, with remote trajectory setting over a web application and real-time visualization.
 
-Its purpose is to receive telemetry from the boat through LoRa, process GNSS coordinates, and make the boat's position available through a local web application.
+## Implemented
+For now, only the tracker is implemented. For more informations, go to [Simple Tracker](https://github.com/ViniciusCosCar/EMARA/tree/version/simple-tracker) branch.
 
-## Hardware
-
-- **M5Stack Core2:** Main controller, Wi-Fi access point and web server.
-- **M5Stack LoRa868 v2:** Receives telemetry from the boat over LoRa.
-
-## Current Features
-
-- Wi-Fi SoftAP and Station connectivity.
-- HTTP server for telemetry access.
-- LoRa point-to-point communication.
-- Telemetry packet reception and deserialization.
-- Real-time GNSS coordinate updates.
-- Web dashboard featuring:
-  - Leaflet map with OpenStreetMap tiles.
-  - Current boat position.
-  - Waypoint history.
-  - Latitude and longitude graphs.
-  - CSV history export.
-
-## Architecture
+## Plan
 
 ```mermaid
 flowchart LR
 
-    BOAT[ESP32-boat]
+    USER[User Browser]
+
+    WEB[ESP32-web<br/>Dashboard + Web Server]
+
+    OSM[OpenStreetMap]
 
     LORA1[M5Stack LoRa868 v2]
     LORA2[M5Stack LoRa868 v2]
 
-    TRACKER[ESP32 Tracker<br/>M5Stack Core2]
+    BOAT[ESP32-boat]
 
-    WEB[Web Dashboard]
-    USER[User Browser]
-    OSM[OpenStreetMap]
+    GNSS[M5Stack GNSS Module]
+    IMU[9-Axis IMU]
 
-    BOAT -->|Telemetry| LORA1
+    MOTORS[Motor Controller]
+
+    USER -->|Define Trajectory| WEB
+
+    OSM -->|Map Tiles| WEB
+
+    WEB -->|Trajectory JSON + Mode| LORA1
+
     LORA1 -. LoRa .-> LORA2
-    LORA2 --> TRACKER
 
-    TRACKER -->|HTTP GET /telemetry| WEB
-    WEB --> USER
-    OSM -->|Map Tiles| USER
+    LORA2 -->|Trajectory| BOAT
+
+    GNSS -->|Position| BOAT
+    IMU -->|Orientation| BOAT
+
+    BOAT -->|Motor Commands| MOTORS
+
+    BOAT -->|Telemetry| LORA2
+    LORA2 -. LoRa .-> LORA1
+    LORA1 -->|GNSS Data| WEB
+
+    WEB -->|Real-Time Visualization| USER
 ```
 
-## Implementation Notes
+The web application will run over an M5Stack Core2 on the ground, which will be called ESP32-web from now on, acting as both softAP and station, which means that it will both create a local network, as it will connect to an existing AP with internet access, then route this internet to all devices connected to EMARA's network [1]. The reason behind routing the internet is because the ESP32-web doesn’t load pre-installed tiles to the leaflet map, but instead retrieve them from openstreetmap in real time (https://tile.openstreetmap.org/{z}/{x}/{y}.png), thus requiring internet access. Once a trajectory has being defined, the client can press a “send trajectory” button and send a post request to the server containing the JSON object, including the initial position as a waypoint [2].
 
-- The current implementation uses polling to receive LoRa packets.
-- Received packets are deserialized and processed by the main application task.
-- The latest telemetry is exposed through the `/telemetry` HTTP endpoint.
-- The web dashboard periodically requests updated telemetry.
-- The project uses FreeRTOS and ESP-IDF, with Arduino compatibility for the M5Stack LoRa library.
+Once the ESP32-web receives the trajectory, the array of waypoints and the trajectory following mode [3], it starts sending it to the M5Stack Core2 on the boat, ESP32-boat, through LoRa P2P communication over a M5Stack LoRa868 v2 module.
 
-## Future Improvements
+Once the trajectory is received by the ESP32-boat, which is also connected via SPI to another M5Stack LoRa868 v2 module, it first start by downloading the trajectory to the flash memory and freeing the communication channel to start sending GNSS data once again. After the trajectory has being fully read, ESP32-boat must control its motors as to follow it, based on its current position (M5Stack GNSS Module) and overall orientation (IMU 9-axis, https://wiki.seeedstudio.com/Grove-IMU_9DOF_v2.0/), until a new a trajectory is received.
 
-- Investigate interrupt-driven LoRa reception using FreeRTOS queues or task notifications.
-- Improve synchronization when sharing telemetry between application and HTTP tasks.
-- Add communication reliability mechanisms, including acknowledgements and retransmissions.
-- Improve telemetry history management and error handling.
+>[!NOTE]
+>1. Currently, both the SSID and password of the ESP32-web network will be printed to the serial monitor, but this behaviour might be removed in future versions.
+>2. Whether or not the initial position should be included is currently under discussion, which means that this position might be excluded in future versions.
+>3. See the Trajectory Following Modes sub-section.
 
-## Build
+### Trajectory Following Modes
 
-### Requirements
+- **Patrol:**  
+  If ESP32-boat is in Patrol mode, it will go back and forth between the first and the last coordinate.
 
-- [ESP-IDF](https://github.com/espressif/esp-idf) v6.0.2
-- Python and the ESP-IDF development environment properly configured.
+- **Hold:**  
+  If ESP32-boat is in Hold mode, it will follow the trajectory until the last coordinate and hold the position.
 
-### Instructions
-
-From the project directory, run:
-
-```bash
-idf.py reconfigure
-idf.py build
-```
-
-And this command to modify anything needed, like flash size (4mb recommended), Wi-Fi credentials and etc:
-```bash
-idf.py menuconfig
-```
+- **Move:**  
+  If ESP32-boat is in Move mode, it will follow the trajectory until the last coordinate, but not hold the position, meaning that no reaction will be made against water drag.
