@@ -73,3 +73,24 @@ Once the trajectory is received by the ESP32-boat, which is also connected via S
 
 - **Move:**  
   If ESP32-boat is in Move mode, it will follow the trajectory until the last coordinate, but not hold the position, meaning that no reaction will be made against water drag.
+
+## Build
+
+### Requirements
+
+- [ESP-IDF](https://github.com/espressif/esp-idf) v6.0.2
+- Python and the ESP-IDF development environment properly configured.
+
+### Instructions
+
+From the project directory, run:
+
+```bash
+idf.py reconfigure
+idf.py build
+```
+
+And this command to modify anything needed, like flash size (4mb recommended), Wi-Fi credentials and etc:
+```bash
+idf.py menuconfig
+```
