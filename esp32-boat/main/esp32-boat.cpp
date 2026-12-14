@@ -1,5 +1,5 @@
-#include "GNSS_DATA.hpp"
 #include "Arduino.h"
+#include "GNSS_DATA.hpp"
 #include "LoRa.hpp"
 #include "packet.hpp"
 #include "trajectory.hpp"
@@ -20,7 +20,7 @@ extern "C" void app_main(void)
         M5.begin(cfg);
         gnss.beginGPS();
         Serial.println("GPS initialization was a sucess");
-       
+
         if (!LoRa_init())
         {
                 Serial.println("Lora initialization failed");
@@ -28,19 +28,18 @@ extern "C" void app_main(void)
         }
         Serial.println("Lora initialization was a sucess");
 
-       
         uint8_t buffer[MAX_PACKET_SIZE];
         while (true)
         {
-                 M5.update(); 
-                 if(!gnss.readPosition())
+                M5.update();
+                if (!gnss.readPosition())
                 {
-                Serial.println("GNSS: No data");
+                        Serial.println("GNSS: No data");
                 }
                 pos = gnss.getPosition();
-                
+
                 // TODO: use actual GNSS data
-                
+
                 telemetry_packet_t telemetry(pos.latitude, pos.longitude);
 
                 size_t size = telemetry.serialize(buffer, sizeof buffer);
@@ -53,7 +52,7 @@ extern "C" void app_main(void)
                         Serial.println("Telemetry:");
                         telemetry.print();
                         Serial.printf("Longitude: %.7f\n", pos.longitude);
-                        Serial.printf("Latitude: %.7f\n", pos.latitude);        
+                        Serial.printf("Latitude: %.7f\n", pos.latitude);
                 }
                 else
                 {
