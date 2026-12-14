@@ -36,35 +36,35 @@ void panel(int x, int y, int w, int h, uint16_t accent)
         M5.Display.fillRoundRect(x, y, 4, h, 2, accent);
 }
 
-void battery(int x, int y, int percentage)
-{
-        percentage = constrain(percentage, 0, 100);
-
-        constexpr int w = 38;
-        constexpr int h = 16;
-
-        M5.Display.drawRoundRect(x, y, w, h, 3, WHITE);
-        M5.Display.fillRect(x + w, y + 4, 3, 8, WHITE);
-
-        int fw = ((w - 4) * percentage) / 100;
-
-        uint16_t color;
-
-        if (percentage > 70)
-                color = GREEN;
-        else if (percentage > 40)
-                color = YELLOW;
-        else if (percentage > 20)
-                color = ORANGE;
-        else
-                color = RED;
-
-        if (fw > 0) M5.Display.fillRect(x + 2, y + 2, fw, h - 4, color);
-
-        M5.Display.setTextColor(color, BG);
-        M5.Display.setCursor(x + w + 7, y + 4);
-        M5.Display.printf("%d%%", percentage);
-}
+// void battery(int x, int y, int percentage)
+// {
+//         percentage = constrain(percentage, 0, 100);
+//
+//         constexpr int w = 38;
+//         constexpr int h = 16;
+//
+//         M5.Display.drawRoundRect(x, y, w, h, 3, WHITE);
+//         M5.Display.fillRect(x + w, y + 4, 3, 8, WHITE);
+//
+//         int fw = ((w - 4) * percentage) / 100;
+//
+//         uint16_t color;
+//
+//         if (percentage > 70)
+//                 color = GREEN;
+//         else if (percentage > 40)
+//                 color = YELLOW;
+//         else if (percentage > 20)
+//                 color = ORANGE;
+//         else
+//                 color = RED;
+//
+//         if (fw > 0) M5.Display.fillRect(x + 2, y + 2, fw, h - 4, color);
+//
+//         M5.Display.setTextColor(color, BG);
+//         M5.Display.setCursor(x + w + 7, y + 4);
+//         M5.Display.printf("%d%%", percentage);
+// }
 
 bool validPosition(const Trajectory::waypoint_t* waypoint)
 {
@@ -117,7 +117,7 @@ void display_task(void* pvwaypt)
                         snprintf(dashboard_ip, sizeof(dashboard_ip), IPSTR, IP2STR(&ip_info.ip));
                 }
 
-                const int battery_level = static_cast<int>(M5.Power.getBatteryLevel());
+                // const int battery_level = static_cast<int>(M5.Power.getBatteryLevel());
 
                 M5.Display.fillScreen(UI::BG);
                 M5.Display.setTextSize(1);
@@ -125,7 +125,7 @@ void display_task(void* pvwaypt)
                 // HEADER
                 UI::title("DEVICE DASHBOARD", 6, 5, UI::CYAN);
 
-                UI::battery(M5.Display.width() - 85, 4, battery_level);
+                // UI::battery(M5.Display.width() - 85, 4, battery_level);
 
                 M5.Display.drawFastHLine(4, 20, M5.Display.width() - 8, UI::CYAN);
 
