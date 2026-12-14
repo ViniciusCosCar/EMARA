@@ -59,29 +59,4 @@ flowchart LR
 - The project uses FreeRTOS and ESP-IDF, with Arduino compatibility for the M5Stack LoRa library.
 
 ## Future Improvements
-
-- Investigate interrupt-driven LoRa reception using FreeRTOS queues or task notifications.
-- Improve synchronization when sharing telemetry between application and HTTP tasks.
-- Add communication reliability mechanisms, including acknowledgements and retransmissions.
-- Improve telemetry history management and error handling.
-
-## Build
-
-### Requirements
-
-- [ESP-IDF](https://github.com/espressif/esp-idf) v6.0.2
-- Python and the ESP-IDF development environment properly configured.
-
-### Instructions
-
-From the project directory, run:
-
-```bash
-idf.py reconfigure
-idf.py build
-```
-
-And this command to modify anything needed, like flash size (4mb recommended), Wi-Fi credentials and etc:
-```bash
-idf.py menuconfig
-```
+[feature/tracker](https://github.com/ViniciusCosCar/EMARA/tree/feature/tracker).
