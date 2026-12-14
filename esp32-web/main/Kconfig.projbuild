@@ -1,21 +1,57 @@
+menu "EMARA Component"
+
+	choice
+		prompt "EMARA COMPONENT"
+		default MCU_WEB
+
+	config MCU_WEB
+		bool "MCU-WEB"
+	
+	config MCU_BOAT
+		bool "MCU-BOAT"
+
+	endchoice
+endmenu
+
+menu "Simulation"
+
+	config TRACKER_SIMULATION
+		bool "Enter tracker simulation mode"
+		default n
+		help
+			Enable simulated GNSS positions instead of receiving
+			telemetry through LoRa.
+endmenu
+
+menu "MCU connection env."
+
+	config MCU_EXTERNAL_POWER
+		bool "MCU is connected to external power"
+		default y
+		help
+			Set to true when the MCU is connected to an external
+			power source. This disables the battery section
+			of the M5Stack display.
+endmenu
+	
 menu "WiFi softAP config"
 
         config AP_WIFI_SSID
                 string "WiFi SSID"
                 default "ssid"
                 help
-                        SSID (network name) to connect to
+                        SSID (network name) to connect to.
         config AP_WIFI_PASSWORD
                 string "WiFi Password"
                 default "password"
                 help
-                        WiFi password (WPA or WPA2)
+                        WiFi password (WPA or WPA2).
 
         config AP_WIFI_MAX_CONNECTED
                 int "Max nº of stations connected"
                 default 1
                 help
-                        Maximum number of devices allowed to connect to the AP
+                        Maximum number of devices allowed to connect to the AP.
 endmenu
 
 menu "WiFi sta config"
@@ -24,7 +60,7 @@ menu "WiFi sta config"
                 string "WiFi SSID"
                 default "ssid"
                 help
-                        SSID (network name) to connect to
+                        SSID (network name) to connect to.
 
         config STA_WIFI_IDENTITY
                 string "Identity"
@@ -42,11 +78,11 @@ menu "WiFi sta config"
                 string "WiFi Password"
                 default "password"
                 help
-                        WiFi password (WPA or WPA2)
+                        WiFi password (WPA or WPA2).
 
         config STA_WIFI_RETRY_INTERVAL_MS
                 int "WiFi reconnect interval between attempts"
                 default 3000
                 help
-                        Set time interval between consecutive reconnection attampts
+                        Set time interval between consecutive reconnection attampts.
 endmenu

@@ -11,6 +11,13 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 var marker = L.marker(pos).addTo(map);
+// var circle = L.circle(pos, {
+//   radius: 1.5,
+//   color: "#d93829", // stroke color
+//   weight: 2, // stroke width in px
+//   fillColor: "#ff3300",
+//   fillOpacity: 0.35,
+// }).addTo(map);
 var popup = L.popup();
 
 var trajectoryWaypoints = [pos];
@@ -93,6 +100,7 @@ function updateHistory(newPos) {
   historyPolyline.addLatLng(newPos);
 
   marker.setLatLng(newPos);
+  // circle.setLatLng(newPos);
   map.setView(newPos);
 
   updateHistoryTable();
