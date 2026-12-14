@@ -7,7 +7,7 @@
 The main idea of this project is to develop a cheap and lightweight application for an autonomous boat, with remote trajectory setting over a web application and real-time visualization.
 
 ## Implemented
-For now, only the tracker is implemented. For more informations, go to [Simple Tracker](https://github.com/ViniciusCosCar/EMARA/tree/version/simple-tracker) branch.
+For now, only the tracker is implemented. For more informations, go to [Simple Tracker md](https://github.com/ViniciusCosCar/EMARA/blob/main/tracker.md).
 
 ## Plan
 
