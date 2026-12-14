@@ -1,8 +1,12 @@
 #include "M5Unified.h"
+
+#if CONFIG_MCU_WEB
 #include "app_wifi.h"
 
 #include "esp_netif.h"
 #include "esp_netif_ip_addr.h"
+#endif
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "inttypes.h"
@@ -36,6 +40,7 @@ void panel(int x, int y, int w, int h, uint16_t accent)
         M5.Display.fillRoundRect(x, y, 4, h, 2, accent);
 }
 
+#if !CONFIG_MCU_EXTERNAL_POWER
 void battery(int x, int y, int percentage)
 {
         percentage = constrain(percentage, 0, 100);
@@ -65,17 +70,11 @@ void battery(int x, int y, int percentage)
         M5.Display.setCursor(x + w + 7, y + 4);
         M5.Display.printf("%d%%", percentage);
 }
+#endif
 
-bool validPosition(const Trajectory::waypoint_t* waypoint)
-{
-        if (!waypoint) return false;
-
-        return std::isfinite(waypoint->lat) && std::isfinite(waypoint->lng) && waypoint->lat >= -90.0 &&
-               waypoint->lat <= 90.0 && waypoint->lng >= -180.0 && waypoint->lng <= 180.0;
-}
 void coordinates(const Trajectory::waypoint_t* waypoint)
 {
-        if (!validPosition(waypoint))
+        if (!Trajectory::valid_waypoint(waypoint))
         {
                 M5.Display.setTextColor(ORANGE, PANEL);
                 M5.Display.setCursor(12, 157);
@@ -117,7 +116,9 @@ void display_task(void* pvwaypt)
                         snprintf(dashboard_ip, sizeof(dashboard_ip), IPSTR, IP2STR(&ip_info.ip));
                 }
 
+#if !CONFIG_MCU_EXTERNAL_POWER
                 const int battery_level = static_cast<int>(M5.Power.getBatteryLevel());
+#endif
 
                 M5.Display.fillScreen(UI::BG);
                 M5.Display.setTextSize(1);
@@ -125,7 +126,9 @@ void display_task(void* pvwaypt)
                 // HEADER
                 UI::title("DEVICE DASHBOARD", 6, 5, UI::CYAN);
 
+#if !CONFIG_MCU_EXTERNAL_POWER
                 UI::battery(M5.Display.width() - 85, 4, battery_level);
+#endif
 
                 M5.Display.drawFastHLine(4, 20, M5.Display.width() - 8, UI::CYAN);
 

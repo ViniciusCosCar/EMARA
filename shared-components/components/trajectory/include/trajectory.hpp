@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 // ==============================================================================================================================
 // Trajectory
@@ -31,5 +32,12 @@ typedef struct
         uint8_t n_waypoints;
         trajectory_following_mode_t trajectory_mode;
 } trajectory_t;
+// ------------------------------------------------------------------------------------------------------------------------------
+bool valid_waypoint(const waypoint_t* waypoint)
+{
+        if (!waypoint) return false;
 
+        return std::isfinite(waypoint->lat) && std::isfinite(waypoint->lng) && waypoint->lat >= -90.0 &&
+               waypoint->lat <= 90.0 && waypoint->lng >= -180.0 && waypoint->lng <= 180.0;
+}
 } // namespace Trajectory
