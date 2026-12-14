@@ -81,7 +81,7 @@ idf.py reconfigure
 idf.py build
 ```
 
-And this command to modify anything needed:
+And this command to modify anything needed, like flash size (4mb recommended), Wi-Fi credentials and etc:
 ```bash
 idf.py menuconfig
 ```
