@@ -2,6 +2,19 @@
 
 <img width="1254" height="1254" alt="Emblema EMARA_ Estação Aquática" src="https://github.com/user-attachments/assets/f22b142a-7376-4df2-b7e2-14f6463b9cbc" />
 
+> [!WARNING]
+> **Project scope and architecture are changing**
+>
+> This repository was originally developed as part of an autonomous boat project. Its purpose was to provide the boat with positioning and telemetry capabilities, supporting the acquisition and transmission of GNSS data.
+>
+> The project is now being refocused exclusively on the **tracker**.
+>
+> The autonomous boat application and its associated functionalities will be developed separately, in a different repository. This repository will concentrate on developing a reusable tracking framework, decoupled from specific hardware components and vendor libraries wherever possible.
+>
+> The goal is to support different GNSS receivers, radio transceivers, and other hardware through interchangeable implementations. ESP32 and ESP-IDF will remain the initial development platform, with the possibility of supporting other microcontrollers in the future.
+>
+> **Development is ongoing.** The architecture, APIs, project structure, and hardware interfaces are subject to significant changes. The current implementation should be considered the original project version, not necessarily representative of the framework's final design.
+
 ## Overview
 
 The main idea of this project is to develop a cheap and lightweight application for an autonomous boat, with remote trajectory setting over a web application and real-time visualization.
