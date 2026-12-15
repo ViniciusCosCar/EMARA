@@ -2,8 +2,6 @@
 
 ## Overview
 
-This branch contains the implementation of the tracking system.
-
 Its purpose is to receive telemetry from the boat through LoRa, process GNSS coordinates, and make the boat's position available through a local web application.
 
 ## Hardware
